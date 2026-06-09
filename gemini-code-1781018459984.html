@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра "Змейка"</title>
+    <style>
+        body {
+            background-color: #111;
+            color: white;
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            font-size: 2rem;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+
+        #score-board {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+        }
+
+        canvas {
+            border: 4px solid #333;
+            background-color: #000;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.1);
+        }
+
+        .controls-info {
+            margin-top: 15px;
+            color: #888;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Змейка</h1>
+    <div id="score-board">Счёт: <span id="score">0</span></div>
+    
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <div class="controls-info">Управление: Стрелочки на клавиатуре</div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+
+        // Размер одной ячейки (сетка 20x20)
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        // Начальные координаты и скорость змейки
+        let snake = [
+            {x: 10, y: 10},
+        ];
+        let dx = 1; // движение вправо по умолчанию
+        let dy = 0;
+
+        // Координаты еды
+        let foodX = 5;
+        let foodY = 5;
+
+        let score = 0;
+        let gameInterval;
+        const gameSpeed = 100; // Скорость игры в миллисекундах (меньше = быстрее)
+
+        // Главный цикл игры
+        function main() {
+            if (hasGameEnded()) {
+                alert("Игра окончена! Ваш счёт: " + score);
+                resetGame();
+                return;
+            }
+
+            clearCanvas();
+            drawFood();
+            moveSnake();
+            drawSnake();
+        }
+
+        // Запуск игры
+        resetGame();
+
+        // Очистка экрана перед каждым кадром
+        function clearCanvas() {
+            ctx.fillStyle = "#000";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Рисуем змейку
+        function drawSnake() {
+            snake.forEach((part, index) => {
+                // Голова чуть светлее, хвост темнее
+                ctx.fillStyle = index === 0 ? "#00FF00" : "#00AA00";
+                ctx.strokeStyle = "#000"; // рамка вокруг сегмента
+                
+                ctx.fillRect(part.x * gridSize, part.y * gridSize, gridSize - 2, gridSize - 2);
+                ctx.strokeRect(part.x * gridSize, part.y * gridSize, gridSize - 2, gridSize - 2);
+            });
+        }
+
+        // Движение змейки
+        function moveSnake() {
+            // Создаем новую голову на основе текущего направления
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            snake.unshift(head);
+
+            // Проверяем, съела ли змейка еду
+            const hasEatenFood = snake[0].x === foodX && snake[0].y === foodY;
+            if (hasEatenFood) {
+                score += 10;
+                scoreElement.innerText = score;
+                generateFood();
+            } else {
+                // Если не съела, убираем последний элемент хвоста
+                snake.pop();
+            }
+        }
+
+        // Генерация еды в случайном месте
+        function generateFood() {
+            foodX = Math.floor(Math.random() * tileCount);
+            foodY = Math.floor(Math.random() * tileCount);
+
+            // Проверяем, чтобы еда не спавнилась внутри змейки
+            snake.forEach(part => {
+                const hasEaten = part.x === foodX && part.y === foodY;
+                if (hasEaten) generateFood();
+            });
+        }
+
+        // Рисуем еду
+        function drawFood() {
+            ctx.fillStyle = "#FF0000";
+            ctx.fillRect(foodX * gridSize, foodY * gridSize, gridSize - 2, gridSize - 2);
+        }
+
+        // Проверка на столкновения (проигрыш)
+        function hasGameEnded() {
+            // Столкновение со стенами
+            const hitLeftWall = snake[0].x < 0;
+            const hitRightWall = snake[0].x >= tileCount;
+            const hitToptWall = snake[0].y < 0;
+            const hitBottomWall = snake[0].y >= tileCount;
+
+            if (hitLeftWall || hitRightWall || hitToptWall || hitBottomWall) return true;
+
+            // Столкновение с собственным хвостом
+            for (let i = 4; i < snake.length; i++) {
+                if (snake[i].x === snake[0].x && snake[i].y === snake[0].y) return true;
+            }
+
+            return false;
+        }
+
+        // Перезапуск игры
+        function resetGame() {
+            snake = [{x: 10, y: 10}];
+            dx = 1;
+            dy = 0;
+            score = 0;
+            scoreElement.innerText = score;
+            generateFood();
+            clearInterval(gameInterval);
+            gameInterval = setInterval(main, gameSpeed);
+        }
+
+        // Обработка нажатий клавиш
+        document.addEventListener("keydown", changeDirection);
+
+        function changeDirection(event) {
+            const keyPressed = event.keyCode;
+
+            // Коды клавиш-стрелок
+            const LEFT_KEY = 37;
+            const UP_KEY = 38;
+            const RIGHT_KEY = 39;
+            const DOWN_KEY = 40;
+
+            // Запрещаем змейке разворачиваться в противоположную сторону на 180 градусов
+            const goingUp = dy === -1;
+            const goingDown = dy === 1;
+            const goingRight = dx === 1;
+            const goingLeft = dx === -1;
+
+            if (keyPressed === LEFT_KEY && !goingRight) {
+                dx = -1;
+                dy = 0;
+            }
+            if (keyPressed === UP_KEY && !goingDown) {
+                dx = 0;
+                dy = -1;
+            }
+            if (keyPressed === RIGHT_KEY && !goingLeft) {
+                dx = 1;
+                dy = 0;
+            }
+            if (keyPressed === DOWN_KEY && !goingUp) {
+                dx = 0;
+                dy = 1;
+            }
+        }
+    </script>
+</body>
+</html>
